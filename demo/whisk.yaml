@@ -1,0 +1,49 @@
+# The live demo only (npm run deploy:demo). The same app as ../whisk.yaml with every page public,
+# every POST under a bot challenge, DEMO=1, and a nightly reset. See src/demo.ts.
+whisk: 1
+name: help
+
+routes:
+  public:
+    - "/"
+    - "/health"
+    - "/c/*"
+    - "/a/*"
+    - "/search"
+    - "/seen/*"
+    - "/contact"
+    - "/contact/sent"
+    - "/feedback"
+    - "/api/**"
+    - "/assets/**"
+    - "/robots.txt"
+    - "/sitemap.xml"
+    - "/llms.txt"
+    - "/llms-full.txt"
+    - "/team"
+    - "/team/**"
+    - "/demo/**"
+  challenge: ["/contact", "/feedback", "/demo/start", "/team/**"]
+
+health:
+  path: /health
+  timeout: 60
+
+database: app
+migrate: "node dist/migrate.js"
+storage: true
+email: true
+
+env:
+  LOG_LEVEL: info
+  TIME_ZONE: America/New_York
+  DEMO: "1"
+
+functions:
+  - name: notify-team
+    event: message.received
+    graph: workflows/notify-team.graph.yaml
+  - name: demo-reset
+    cron: "0 3 * * *"
+    tz: America/New_York
+    graph: workflows/demo-reset.graph.yaml

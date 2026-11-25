@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.whisk/
+.env
+.env.*
+
+# whisk
+!.env.example
