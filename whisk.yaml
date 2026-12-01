@@ -2,6 +2,9 @@ whisk: 1
 name: help
 
 routes:
+  # Pages are never shown inside another site's frame, files keep their declared type, and other
+  # sites only see this app's origin as the referrer.
+  headers: { X-Frame-Options: DENY, X-Content-Type-Options: nosniff, Referrer-Policy: strict-origin-when-cross-origin }
   # The help center, search, the contact form and the feeds for search engines and AI are open
   # to anyone. The writing screens under /team need a signed-in person from the business's team.
   # /api/v1 checks its own keys.
