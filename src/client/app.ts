@@ -1,8 +1,3 @@
-// The help center's browser script. Everything works without it except live search, voting and
-// the visual editor (without it, articles are written as Markdown); with it, forms post in the
-// background (solving the platform's bot challenge where a route asks for one), search answers as
-// you type, and the editor page loads the visual editor (editor.ts).
-
 const $ = <T extends Element = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector<T & Element>(sel) as (T & HTMLElement) | null;
 const $$ = <T extends Element = HTMLElement>(sel: string, root: ParentNode = document) => Array.from(root.querySelectorAll<T & Element>(sel)) as (T & HTMLElement)[];
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> & { class?: string } = {}, ...kids: (Node | string)[]) => {
@@ -20,13 +15,10 @@ const debounce = <A extends unknown[]>(ms: number, fn: (...a: A) => void) => {
   };
 };
 
-// ----- Posting, with the platform's bot challenge -----
-
 type Challenge = { algorithm: string; challenge: string; salt: string; signature: string; maxnumber: number };
 
 const hex = (buf: ArrayBuffer) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
 
-// Finds n with sha256(salt + n) = challenge, a thousand guesses at a time.
 const solve = async (ch: Challenge): Promise<string | undefined> => {
   const enc = new TextEncoder();
   for (let start = 0; start <= ch.maxnumber; start += 1000) {
@@ -53,7 +45,6 @@ export const post = async (url: string, body: FormData | string, headers: Record
   return solution ? send({ "X-Altcha": solution }) : first;
 };
 
-// Shows a page the server answered instead of redirecting (a form with errors) in place.
 const showPage = async (res: Response) => {
   const doc = new DOMParser().parseFromString(await res.text(), "text/html");
   const main = $("main", doc);
@@ -78,7 +69,6 @@ const submitForm = async (form: HTMLFormElement, submitter: HTMLElement | null) 
   const confirmText = submitter?.dataset.confirm;
   if (confirmText && !confirm(confirmText)) return;
   const action = submitter?.hasAttribute("formaction") ? (submitter as HTMLButtonElement).formAction : form.action;
-  // Read the fields (and which button was pressed) before the buttons are disabled.
   const body = new FormData(form, submitter as HTMLButtonElement | null);
   const buttons = $$<HTMLButtonElement>("button", form);
   buttons.forEach((b) => (b.disabled = true));
@@ -107,7 +97,6 @@ const wirePosts = () =>
     });
   });
 
-// Buttons outside their form (form="…") still submit through it.
 document.addEventListener("click", (e) => {
   const b = (e.target as Element).closest<HTMLButtonElement>("button[form]");
   if (!b) return;
@@ -116,8 +105,6 @@ document.addEventListener("click", (e) => {
   e.preventDefault();
   submitForm(form, b);
 });
-
-// ----- Live search -----
 
 type Seg = [string, boolean];
 type Hit = { slug: string; title: Seg[]; snippet: Seg[]; category: string | null };
@@ -170,7 +157,6 @@ const wireSearch = () =>
       if (input.value.trim() === q) show(q, body.results);
     };
     const live = debounce(120, (q: string) => (q ? ask(q, false) : close()));
-    // Once the person stops typing, the search counts for the insights.
     const settle = debounce(1500, (q: string) => q && q !== last && ((last = q), ask(q, true)));
 
     input.addEventListener("input", () => {
@@ -189,7 +175,6 @@ const wireSearch = () =>
     document.addEventListener("click", (e) => !form.contains(e.target as Node) && close());
   });
 
-// "/" or Ctrl/Cmd+K jumps to search.
 document.addEventListener("keydown", (e) => {
   const typing = (e.target as Element).closest("input, textarea, select, [contenteditable]");
   if ((e.key === "/" && !typing) || (e.key === "k" && (e.metaKey || e.ctrlKey) && !$("[data-editor]"))) {
@@ -201,16 +186,12 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-// ----- Articles -----
-
 const wireArticle = () => {
   const article = $("[data-article]");
   if (!article || article.dataset.wired) return;
   article.dataset.wired = "1";
-  // Counts the read once the page is showing, so cached pages are counted too.
   fetch(`/seen/${article.dataset.article}`, { credentials: "same-origin", keepalive: true }).catch(() => {});
 
-  // On this page: the heading you're reading is marked.
   const links = $$<HTMLAnchorElement>(".toc a");
   if (links.length) {
     const byId = new Map(links.map((a) => [a.hash.slice(1), a]));
@@ -227,7 +208,6 @@ const wireArticle = () => {
     $$(".prose h2[id], .prose h3[id]").forEach((h) => io.observe(h));
   }
 
-  // Was this helpful?
   const vote = $("[data-vote]");
   if (!vote) return;
   const ask = $(".vote-ask", vote)!;
@@ -258,9 +238,6 @@ const wireArticle = () => {
   $("[data-skip]", more)?.addEventListener("click", () => send("no"));
 };
 
-// ----- Uploads -----
-
-// Asks the app for a signed upload, then sends the file straight to Whisk storage.
 const upload = async (file: File): Promise<string> => {
   const res = await post("/team/uploads", JSON.stringify({ filename: file.name, content_type: file.type }), { "content-type": "application/json" });
   if (!res.ok) throw new Error(await errorText(res));
@@ -272,8 +249,6 @@ const upload = async (file: File): Promise<string> => {
   if (!put.ok) throw new Error("The image didn't upload. Try a smaller one.");
   return up.id;
 };
-
-// ----- The editor -----
 
 const slugOf = (t: string) =>
   t
@@ -287,7 +262,6 @@ const slugOf = (t: string) =>
 
 type EditorModule = { mount: (form: HTMLFormElement, hooks: { changed: () => void; upload: (file: File) => Promise<string>; toast: (text: string) => void }) => unknown };
 
-// editor.js is loaded once, the first time an editor page shows.
 let editorModule: Promise<EditorModule> | undefined;
 const loadEditor = (src: string) =>
   (editorModule ??= new Promise<EditorModule>((resolve, reject) => {
@@ -310,7 +284,6 @@ const wireEditor = () => {
     form.dataset.dirty = "1";
     if (state) state.textContent = "Unsaved";
   };
-  // The Markdown box grows with its text instead of scrolling inside the page.
   const grow = () => {
     ta.style.height = "auto";
     ta.style.height = `${Math.max(420, ta.scrollHeight + 4)}px`;
@@ -327,7 +300,6 @@ const wireEditor = () => {
   slug.addEventListener("input", () => ((slugTouched = true), changed()));
   $$("select", form).forEach((s) => s.addEventListener("change", changed));
 
-  // Ctrl/Cmd+S saves without publishing or unpublishing.
   document.addEventListener("keydown", (e) => {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s" && document.contains(form)) {
       e.preventDefault();
@@ -344,8 +316,6 @@ const wireEditor = () => {
       .then((m) => m.mount(form, { changed, upload, toast }))
       .catch((err: Error) => toast(err.message));
 };
-
-// ----- Settings -----
 
 const wireSettings = () => {
   const accent = $<HTMLInputElement>("[data-accent]");
@@ -379,7 +349,6 @@ const wireSettings = () => {
   }
 };
 
-// The new API key on Settings: Copy puts it on the clipboard, and a click selects it all.
 const wireCopy = () =>
   $$<HTMLButtonElement>("[data-copy]").forEach((b) => {
     if (b.dataset.wired) return;

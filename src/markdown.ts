@@ -1,6 +1,3 @@
-// Articles are Markdown written by editors. This turns one into safe HTML, its table of contents
-// and its plain text (for search). Raw HTML is shown as text and links may only go to http(s),
-// mailto or a path, so an article can never run script in a reader's browser.
 import { Marked, type Tokens } from "marked";
 
 export const escape = (s: string) =>
@@ -16,11 +13,9 @@ const headingId = (text: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, "-")
     .replace(/^-+|-+$/g, "") || "section";
 
-// GitHub's alert syntax: "> [!TIP]" starts a tip callout.
 const calloutKinds = { note: "Note", tip: "Tip", important: "Important", warning: "Warning", caution: "Caution" } as const;
 const calloutRe = /^\s*\[!(note|tip|important|warning|caution)\]\s*/i;
 
-// An image uploaded to Whisk storage is resized by the platform; give browsers a few sizes.
 const whiskImage = /^\/\.whisk\/img\/([A-Za-z0-9_-]+)/;
 
 export type TocEntry = Readonly<{ id: string; text: string; level: 2 | 3 }>;
@@ -43,7 +38,6 @@ const plainText = (html: string) =>
     .trim();
 
 export const render = (src: string): Rendered => {
-  // Each render has its own instance, so heading ids are unique within one article.
   const used = new Map<string, number>();
   const toc: TocEntry[] = [];
   const md: Marked = new Marked({

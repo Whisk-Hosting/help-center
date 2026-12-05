@@ -1,11 +1,8 @@
-// Background work. Step names match workflows/*.graph.yaml.
 import * as demo from "./demo.js";
 import { contactEmail } from "./emails.js";
 import * as store from "./store.js";
 import { inngest, whiskApi } from "./whisk.js";
 
-// Emails the team a new contact message, with Reply-To set to the visitor, so answering is
-// pressing Reply. Safe to run twice: a message already emailed is skipped.
 export const sendMessage = async (id: number) => {
   const [m, s] = await Promise.all([store.message(id), store.settings()]);
   if (!m || m.emailed_at || !s.contact_email || !demo.mayEmail()) return { sent: false };

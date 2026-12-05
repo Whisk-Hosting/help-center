@@ -1,9 +1,3 @@
-// A first install gets a sample help center for a made-up plumbing supplier, so the site is never
-// empty and shows every kind of content: steps, tables, callouts and a team-only article.
-// Editors change it or delete it. Nothing is added once any category exists.
-//
-// The demo also gets a month of sample activity (views, votes, searches, messages), so its
-// insights page has something to show. A real install starts with none.
 import type { Sql } from "postgres";
 import { render } from "./markdown.js";
 
@@ -489,7 +483,6 @@ If you can't find the code, send us a photo of the faucet and the part through [
   },
 ];
 
-// Sample activity for the demo, over the last thirty days.
 const searches: ReadonlyArray<readonly [string, number, number]> = [
   ["delivery", 4, 38],
   ["return", 3, 27],
@@ -535,12 +528,10 @@ export const seed = async (sql: Sql, opts: { activity?: boolean } = {}): Promise
       }
     }
     if (!opts.activity) return;
-    // Daily views with a weekly rhythm, spread over each article's total.
     await tx`insert into article_views (article_id, day, n)
       select a.id, (current_date - d)::date,
              greatest(0, round(a.views / 30.0 * (case when extract(isodow from current_date - d) in (6, 7) then 0.45 else 1.2 end) * (0.75 + ((a.id * 7 + d * 13) % 10) / 20.0)))::int
       from articles a, generate_series(0, 29) d`;
-    // Votes behind each article's helpful score, spread over the month.
     await tx`insert into feedback (article_id, helpful, created_at)
       select a.id, g <= a.helpful_yes, now() - make_interval(hours => (a.id * 31 + g * 53) % 720)
       from articles a, generate_series(1, a.helpful_yes + a.helpful_no) g`;

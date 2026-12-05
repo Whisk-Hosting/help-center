@@ -1,11 +1,7 @@
-// Every query the app makes, in one place. Each takes plain values and returns plain, read-only
-// rows; the rules about who sees what come from model.ts and arrive here as a Viewer.
 import { randomBytes } from "node:crypto";
 import { hashKey, isKeyShape, keyFromBytes, shownPrefix } from "./apirules.js";
 import { sql, type Sql } from "./db.js";
 import { markers, type Article, type ArticleCard, type ArticleInput, type Category, type CategoryInput, type Settings, type Viewer } from "./model.js";
-
-// ----- Settings -----
 
 export const settings = async (): Promise<Settings> => {
   const [s] = await sql<Settings[]>`select site_name, greeting, accent, logo_id, contact_email, contact_on from settings where id = 1`;
@@ -16,12 +12,9 @@ export const saveSettings = (s: Settings) =>
   sql`update settings set site_name = ${s.site_name}, greeting = ${s.greeting}, accent = ${s.accent}, logo_id = ${s.logo_id},
       contact_email = ${s.contact_email}, contact_on = ${s.contact_on}, updated_at = now() where id = 1`;
 
-// ----- Reading -----
-
 const cardColumns = sql`a.id, a.category_id, a.slug, a.title, a.summary, a.status, a.visibility, a.position, a.author_name,
   a.views, a.helpful_yes, a.helpful_no, a.updated_at, a.published_at`;
 
-// What this viewer may read, as a SQL condition (the same rule as model.mayRead).
 const readable = (v: Viewer) => sql`(a.status = 'published' or ${v.editor}) and (a.visibility = 'public' or ${v.team})`;
 
 export type CategoryWithCount = Category & Readonly<{ articles: number }>;
@@ -49,12 +42,9 @@ export const articleBySlug = async (slug: string): Promise<Article | { redirect:
 export const articleById = async (id: number): Promise<Article | undefined> =>
   (await sql<Article[]>`select ${cardColumns}, a.body from articles a where a.id = ${id}`)[0];
 
-// Everything readable, bodies included, for llms-full.txt and the sitemap.
 export const fullArticles = (v: Viewer) =>
   sql<Article[]>`select ${cardColumns}, a.body from articles a where ${readable(v)} and a.status = 'published'
                  order by (select position from categories c where c.id = a.category_id), a.position, a.id`;
-
-// ----- Search -----
 
 export type Hit = Readonly<{ id: number; slug: string; title: string; summary: string; category: string | null; snippet: string }>;
 
@@ -68,11 +58,9 @@ const ftsSearch = (v: Viewer, query: string, limit: number) =>
     where ${readable(v)} and a.status = 'published' and a.search @@ q
     order by ts_rank_cd(a.search, q, 1) desc, a.views desc limit ${limit}`;
 
-// Whether the database has pg_trgm (see the migration). Looked up once.
 let trigrams: Promise<boolean> | undefined;
 const hasTrigrams = () => (trigrams ??= sql`select 1 from pg_extension where extname = 'pg_trgm'`.then((r) => r.length > 0, () => false));
 
-// Typo-tolerant: titles that look like the query.
 const fuzzySearch = (v: Viewer, text: string, limit: number) =>
   sql<Hit[]>`
     select a.id, a.slug, a.title, a.summary, c.name as category, left(a.body_text, 160) as snippet
@@ -80,7 +68,6 @@ const fuzzySearch = (v: Viewer, text: string, limit: number) =>
     where ${readable(v)} and a.status = 'published' and word_similarity(${text}, a.title) > 0.35
     order by word_similarity(${text}, a.title) desc limit ${limit}`;
 
-// Every word first; then any word; then, if the database allows, titles that look alike.
 export const search = async (v: Viewer, all: string, any: string, text: string, limit = 8): Promise<readonly Hit[]> => {
   if (!all) return [];
   const exact = await ftsSearch(v, all, limit);
@@ -91,8 +78,6 @@ export const search = async (v: Viewer, all: string, any: string, text: string, 
 };
 
 export const logSearch = (query: string, results: number) => sql`insert into searches (query, results) values (${query}, ${results})`;
-
-// ----- What visitors do -----
 
 export const recordView = (id: number, day: string) =>
   sql.begin((tx) => [
@@ -128,8 +113,6 @@ export const addMessage = async (m: { name: string; email: string; subject: stri
   return row.id;
 };
 
-// ----- The team side -----
-
 export type TeamArticle = ArticleCard & Readonly<{ category: string | null }>;
 
 export const teamArticles = () =>
@@ -153,7 +136,6 @@ export const createArticle = async (a: ArticleInput, text: string, author: Viewe
   return row.id;
 };
 
-// Saving keeps the old slug as a redirect, so links people already shared keep working.
 export const updateArticle = (id: number, a: ArticleInput, text: string, editor: Viewer) =>
   sql.begin(async (tx) => {
     const [old] = await tx<{ slug: string; category_id: number | null }[]>`select slug, category_id from articles where id = ${id} for update`;
@@ -175,7 +157,6 @@ export const updateArticle = (id: number, a: ArticleInput, text: string, editor:
 
 export const deleteArticle = (id: number) => sql`delete from articles where id = ${id}`;
 
-// Writes a new order: each id gets its index as its position.
 const reorder = (table: "articles" | "categories", ids: readonly number[]) =>
   sql.begin((tx) => ids.map((id, i) => (table === "articles" ? tx`update articles set position = ${i} where id = ${id}` : tx`update categories set position = ${i} where id = ${id}`)));
 
@@ -210,8 +191,6 @@ export const markEmailed = (id: number) => sql`update messages set emailed_at = 
 
 export const openMessages = async () => (await sql<{ n: number }[]>`select count(*)::int as n from messages where status = 'open'`)[0].n;
 
-// ----- Insights -----
-
 export type Insights = Readonly<{
   views: ReadonlyArray<{ day: string; n: number }>;
   searches: number;
@@ -243,18 +222,14 @@ export const insights = async (days: number, since: string): Promise<Insights> =
   return { views, searches: counts.n, empty, top, articles, comments, votes };
 };
 
-// ----- API keys -----
-
 export type ApiKey = Readonly<{ id: number; label: string; prefix: string; created_by: string; created_at: Date; last_used_at: Date | null; revoked_at: Date | null }>;
 
-// Makes a key and keeps only its hash; the key itself is returned to show once.
 export const createKey = async (label: string, by: string): Promise<string> => {
   const key = keyFromBytes(randomBytes(24));
   await sql`insert into api_keys (label, prefix, hash, created_by) values (${label}, ${shownPrefix(key)}, ${hashKey(key)}, ${by})`;
   return key;
 };
 
-// The live key a request sent, noting that it was used.
 export const keyFor = async (key: string): Promise<ApiKey | undefined> =>
   isKeyShape(key)
     ? (
@@ -269,9 +244,6 @@ export const apiKeys = () =>
 export const revokeKey = async (id: number): Promise<string | undefined> =>
   (await sql<{ label: string }[]>`update api_keys set revoked_at = now() where id = ${id} and revoked_at is null returning label`)[0]?.label;
 
-// ----- Pages for the API -----
-
-// Contact messages, newest first, one page (and one more row, to tell whether there is another).
 export const messagesPage = (status: "open" | "done" | undefined, limit: number, offset: number) =>
   sql<Message[]>`select m.*, a.title as article_title, a.slug as article_slug from messages m left join articles a on a.id = m.article_id
                  where ${status ? sql`m.status = ${status}` : sql`true`} order by m.created_at desc, m.id desc limit ${limit + 1} offset ${offset}`;

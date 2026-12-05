@@ -1,4 +1,3 @@
-// The pages visitors see: home, a category, an article, search results and the contact form.
 import { html, raw } from "hono/html";
 import type { TocEntry } from "../markdown.js";
 import { helpfulPercent, plural, readingMinutes, type Article, type ArticleCard, type Category, type Errors, type MessageInput, type Segments, type Settings, type Viewer } from "../model.js";
@@ -9,8 +8,6 @@ import { marks, searchBox } from "./layout.js";
 const lockBadge = (a: Pick<ArticleCard, "visibility" | "status">) => html`
   ${a.visibility === "team" ? html`<span class="badge" title="Team only">${icon("lock", 12)} Team</span>` : ""}
   ${a.status === "draft" ? html`<span class="badge draft">Draft</span>` : ""}`;
-
-// ----- Home -----
 
 export const home = (p: Readonly<{ s: Settings; cats: readonly CategoryWithCount[]; byCat: ReadonlyMap<number, readonly ArticleCard[]>; popular: readonly ArticleCard[] }>) => html`
 <section class="hero">
@@ -62,8 +59,6 @@ export const stillNeedHelp = (article?: string) => html`
   </div>
 </section>`;
 
-// ----- A category -----
-
 export const category = (c: Category, articles: readonly ArticleCard[], others: readonly CategoryWithCount[]) => html`
 <div class="wrap">
   <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a>${icon("chevron", 14)}<span aria-current="page">${c.name}</span></nav>
@@ -88,8 +83,6 @@ export const category = (c: Category, articles: readonly ArticleCard[], others: 
   </div>
 </div>`;
 
-// ----- An article -----
-
 export type ArticlePage = Readonly<{
   a: Article;
   html: string;
@@ -103,8 +96,6 @@ export type ArticlePage = Readonly<{
   updated: string;
 }>;
 
-// The category's articles as a thread: a line with a dot per article, and the one you are
-// reading pops out of it (the same motif as the Whisk training portal).
 const thread = (p: ArticlePage) => html`
 <nav class="side" aria-label="${p.cat?.name ?? "Articles"}">
   <details class="side-fold" open>
@@ -165,8 +156,6 @@ export const article = (p: ArticlePage) => html`
 </div>
 ${p.s.contact_on ? stillNeedHelp(p.a.slug) : ""}`;
 
-// ----- Search -----
-
 export type ShownHit = Readonly<{ slug: string; title: Segments; snippet: Segments; category: string | null }>;
 
 export const results = (q: string, hits: readonly ShownHit[], s: Settings) => html`
@@ -182,8 +171,6 @@ export const results = (q: string, hits: readonly ShownHit[], s: Settings) => ht
       : html`<div class="empty">${icon("search", 28)}<h2>Nothing found</h2>${s.contact_on ? html`<a class="btn primary" href="/contact?q=${encodeURIComponent(q)}">${icon("mail")} Ask us</a>` : ""}</div>`}`
     : ""}
 </div>`;
-
-// ----- Contact -----
 
 const fieldError = (e: Errors, k: string) => (e[k] ? html`<span class="error">${e[k]}</span>` : "");
 

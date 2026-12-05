@@ -4,5 +4,4 @@ dist/
 .env
 .env.*
 
-# whisk
 !.env.example

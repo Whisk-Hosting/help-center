@@ -1,6 +1,3 @@
-// The editor works on a document tree (ProseMirror's JSON); articles are stored as Markdown. This
-// turns the tree back into Markdown that src/markdown.ts renders to the same article.
-
 export type Mark = Readonly<{ type: string; attrs?: Readonly<Record<string, unknown>> }>;
 export type Node = Readonly<{ type: string; attrs?: Readonly<Record<string, unknown>>; content?: readonly Node[]; text?: string; marks?: readonly Mark[] }>;
 
@@ -9,17 +6,13 @@ export type CalloutKind = (typeof calloutKinds)[number];
 
 const attr = (n: Node | Mark, k: string) => n.attrs?.[k];
 
-// An address inside "(…)": spaces and brackets would end it early.
 const address = (v: unknown) => String(v ?? "").replace(/[()\s]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`);
 
-// Characters Markdown would read as formatting.
 const escapeInline = (s: string) => s.replace(/([\\`*_~[\]])/g, "\\$1");
 
-// A line that would start a heading, quote, list or rule stays a paragraph.
 const escapeLineStart = (line: string) =>
   line.replace(/^(\s*)(#{1,6}(?=\s|$)|>|[-+*](?=\s)|\d+(?=[.)]\s)|-{3,}|={3,})/, (_, sp: string, m: string) => `${sp}${/^\d/.test(m) ? `${m}\\` : `\\${m}`}`);
 
-// Marks open outside in: a link holds bold text, bold holds italic, and code is innermost.
 const order = ["link", "bold", "italic", "strike", "code"];
 const known = (m: Mark) => order.includes(m.type);
 const sameMark = (a: Mark, b: Mark) => a.type === b.type && (a.type !== "link" || attr(a, "href") === attr(b, "href"));
@@ -36,10 +29,6 @@ const codeSpan = (text: string) => {
   return ticks.length > 1 || /^`|`$/.test(text) ? `${ticks} ${text} ${ticks}` : `\`${text}\``;
 };
 
-// Inline content: text with marks, hard breaks and inline images. Marks are opened and closed as
-// a stack so nested and overlapping formatting stays valid, and spaces sit outside the markers
-// (Markdown ignores "** bold**").
-// A link whose text is its own address is written bare: Markdown links it again by itself.
 const bareLinks = (n: Node): Node =>
   n.type === "text" && n.marks?.some((m) => m.type === "link" && [n.text, `mailto:${n.text}`].includes(String(attr(m, "href"))))
     ? { ...n, marks: n.marks.filter((m) => m.type !== "link") }
@@ -61,7 +50,6 @@ export const inline = (all: readonly Node[]): string => {
     if (n.type !== "text" || !n.text) return s;
     const want = (n.marks ?? []).filter(known).sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
     const isCode = want.some((m) => m.type === "code");
-    // Code is written as one span per text node, so it never stays open across nodes.
     const marks = want.filter((m) => m.type !== "code");
     const common = s.open.findIndex((m, i) => !marks[i] || !sameMark(m, marks[i]));
     const keep = common === -1 ? s.open.length : common;

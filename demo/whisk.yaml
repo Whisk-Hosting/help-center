@@ -1,5 +1,3 @@
-# The live demo only (npm run deploy:demo). The same app as ../whisk.yaml with every page public,
-# every POST under a bot challenge, DEMO=1, and a nightly reset. See src/demo.ts.
 whisk: 1
 name: help
 

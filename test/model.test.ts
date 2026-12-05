@@ -20,7 +20,6 @@ test("who may edit and read", () => {
   for (const [name, id, team, editor] of cases) assert.deepEqual([viewerOf(id).team, viewerOf(id).editor], [team, editor], name);
 
   const reads: Array<[string, "draft" | "published", "public" | "team", boolean, boolean, boolean]> = [
-    // status, visibility, visitor, member, editor
     ["live public", "published", "public", true, true, true],
     ["live team", "published", "team", false, true, true],
     ["draft public", "draft", "public", false, false, true],

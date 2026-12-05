@@ -1,7 +1,3 @@
-// The article editor: what you see is the article, and what is saved is Markdown. It is loaded
-// only on the editor page (app.ts fetches it) and mounts on the form's [data-rich] box. The
-// Markdown is read with the same renderer as the article page (src/markdown.ts) and written back
-// by src/richtext.ts on every change into the form's body field, which the Markdown button shows.
 import { Editor, Node as TipNode } from "@tiptap/core";
 import { Image } from "@tiptap/extension-image";
 import { TableKit } from "@tiptap/extension-table";
@@ -15,7 +11,6 @@ export type Hooks = Readonly<{ changed: () => void; upload: (file: File) => Prom
 
 const labels: Readonly<Record<CalloutKind, string>> = { tip: "Tip", note: "Note", important: "Important", warning: "Warning", caution: "Caution" };
 
-// "> [!TIP]" blocks. The label is drawn by the editor and is not part of the text.
 const Callout = TipNode.create({
   name: "callout",
   group: "block",
@@ -43,8 +38,6 @@ const extensions = [
   Placeholder.configure({ placeholder: "Write the article" }),
 ];
 
-// The article page's HTML, reshaped for the editor: no heading anchors, callouts with their body
-// in one box, and images at their stored address.
 const htmlOf = (markdown: string) => {
   const doc = new DOMParser().parseFromString(`<body>${render(markdown).html}</body>`, "text/html");
   doc.querySelectorAll("a.anchor").forEach((a) => a.remove());
@@ -85,11 +78,8 @@ export const mount = (form: HTMLFormElement, hooks: Hooks) => {
     onBlur: () => paint(),
   });
 
-  // ----- Toolbar -----
-
   const inSource = () => form.classList.contains("source");
   const paint = () => {
-    // Buttons show what the cursor is in, only while someone is writing.
     const on = (cmd: string, active: boolean) => $(`[data-cmd=${cmd}]`, toolbar)?.classList.toggle("on", active && editor.isFocused);
     on("heading", editor.isActive("heading"));
     on("bold", editor.isActive("bold"));
@@ -110,7 +100,6 @@ export const mount = (form: HTMLFormElement, hooks: Hooks) => {
     linkInput.focus();
     linkInput.select();
   };
-  // Applying a link leaves the cursor after it, so typing carries on in plain text.
   const closeLink = (apply: boolean) => {
     linkField.hidden = true;
     editor.view.focus();
@@ -125,14 +114,12 @@ export const mount = (form: HTMLFormElement, hooks: Hooks) => {
   });
   linkInput.addEventListener("blur", () => !linkField.hidden && closeLink(true));
 
-  // A callout cycles through its kinds, then goes back to plain text.
   const callout = () => {
     if (!editor.isActive("callout")) return editor.chain().focus().wrapIn("callout", { kind: "tip" }).run();
     const next = calloutKinds[calloutKinds.indexOf(editor.getAttributes("callout").kind as CalloutKind) + 1];
     return next ? editor.chain().focus().updateAttributes("callout", { kind: next }).run() : editor.chain().focus().lift("callout").run();
   };
 
-  // A heading goes from a section heading to a smaller one, then back to text.
   const heading = () =>
     editor.isActive("heading", { level: 2 })
       ? editor.chain().focus().setHeading({ level: 3 }).run()
@@ -189,7 +176,6 @@ export const mount = (form: HTMLFormElement, hooks: Hooks) => {
     source: toggleSource,
   };
   toolbar.addEventListener("mousedown", (e) => {
-    // Keeps the selection in the article while a button is pressed.
     if ((e.target as HTMLElement).closest("button")) e.preventDefault();
   });
   toolbar.addEventListener("click", (e) => {

@@ -18,7 +18,6 @@ if (process.env.SENTRY_DSN) {
 
 const app = new Hono();
 
-// Every request: one JSON log line with the request id.
 app.use("*", async (c, next) => {
   const started = Date.now();
   await next();
@@ -36,8 +35,6 @@ app.get("/health", async (c) => {
   }
 });
 
-// The stylesheet, script and fonts. Their addresses carry a hash of the content, so they can be
-// kept for a year.
 const types: Readonly<Record<string, string>> = { css: "text/css; charset=utf-8", js: "text/javascript; charset=utf-8", woff2: "font/woff2" };
 app.get("/assets/*", (c) => {
   const f = files[c.req.path.slice("/assets/".length)];
@@ -46,11 +43,9 @@ app.get("/assets/*", (c) => {
   return c.body(new Uint8Array(f.body), 200, { "content-type": types[c.req.path.split(".").pop() ?? ""] ?? "application/octet-stream" });
 });
 
-// Function runs arrive here from the platform with the service identity (queue.endpoint).
 const inngestHandler = inngestServe({ client: inngest, functions });
 app.on(["GET", "POST", "PUT"], "/.whisk/inngest", (c) => inngestHandler(c));
 
-// On a laptop without Whisk, uploads land here (see devApi in whisk.ts).
 if (devStub()) {
   const dir = "/tmp/help-centre-dev-storage";
   await mkdir(dir, { recursive: true });
@@ -68,7 +63,6 @@ if (devStub()) {
 }
 
 demo.routes(app);
-// The team's API, with its own keys (src/api.ts). /api/search and /api/articles stay public.
 app.route("/api/v1", api);
 publicRoutes(app);
 teamRoutes(app);
@@ -93,7 +87,6 @@ app.onError(async (err, c) => {
 
 const server = nodeServe({ fetch: app.fetch, port: Number(env("PORT", "8080")), hostname: "0.0.0.0" }, (info) => log.info({ port: info.port }, "listening"));
 
-// SIGTERM: stop accepting, finish in-flight requests, close the pool, exit within the grace period.
 const shutdown = () => {
   log.info("shutting down");
   server.close(async () => {

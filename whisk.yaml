@@ -2,12 +2,7 @@ whisk: 1
 name: help
 
 routes:
-  # Pages are never shown inside another site's frame, files keep their declared type, and other
-  # sites only see this app's origin as the referrer.
   headers: { X-Frame-Options: DENY, X-Content-Type-Options: nosniff, Referrer-Policy: strict-origin-when-cross-origin }
-  # The help center, search, the contact form and the feeds for search engines and AI are open
-  # to anyone. The writing screens under /team need a signed-in person from the business's team.
-  # /api/v1 checks its own keys.
   public:
     - "/"
     - "/health"
@@ -24,7 +19,6 @@ routes:
     - "/sitemap.xml"
     - "/llms.txt"
     - "/llms-full.txt"
-  # Sending a message and "Was this helpful?" need the bot challenge solved first.
   challenge: ["/contact", "/feedback"]
 
 health:
@@ -33,16 +27,12 @@ health:
 
 database: app
 migrate: "node dist/migrate.js"
-# Logos and article images are uploaded to storage.
 storage: true
-# Contact messages are emailed to the team, from the business's own domain once it is verified.
 email: true
 
 env:
   LOG_LEVEL: info
-  # "1" only on the live demo (demo/whisk.yaml): see src/demo.ts.
   DEMO: "0"
-  # Dates in insights and messages. Set it to where you are.
   TIME_ZONE: America/New_York
 
 functions:

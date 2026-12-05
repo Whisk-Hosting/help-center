@@ -1,4 +1,3 @@
-// The page shell every screen shares: head, header, footer, and the search box.
 import { html, raw } from "hono/html";
 import type { HtmlEscapedString } from "hono/utils/html";
 import { isColor, type Settings, type Viewer } from "../model.js";
@@ -12,12 +11,10 @@ export type Page = Readonly<{
   title: string;
   body: Html;
   here: string;
-  // Asset addresses carry a hash of their content, so browsers keep them for a year.
   assets: Readonly<{ css: string; js: string }>;
   description?: string;
   canonical?: string;
   wide?: boolean;
-  // Shown above the header: the demo's "Look around" bar.
   banner?: Html | string;
   search?: boolean;
   noindex?: boolean;
@@ -84,5 +81,4 @@ ${p.banner ?? ""}
 
 export const notice = (kind: "good" | "bad", text?: string) => (text ? html`<div class="notice ${kind}" role="status">${icon(kind === "good" ? "check" : "callout")}${text}</div>` : "");
 
-// Text with highlighted parts (model.Segments), escaped by the template.
 export const marks = (segments: ReadonlyArray<readonly [string, boolean]>) => segments.map(([t, hit]) => (hit ? html`<mark>${t}</mark>` : html`${t}`));

@@ -1,8 +1,3 @@
-// /api/v1: the team's side of the help center for scripts and AI agents. Write and publish
-// articles, keep the categories, work through contact messages, and read feedback and what people
-// search for. Each call carries a key made under Team > Settings > API keys, as
-// Authorization: Bearer help_…; errors are {"error": {"code", "message", "fix"}}.
-// The rules live in apirules.ts and model.ts; this file reads requests and calls the store.
 import { Hono, type Context } from "hono";
 import {
   articleChange, articleFilterFrom, articleJson, bodyFrom, categoryChange, categoryJson, daysFrom, fail, feedbackFilterFrom, feedbackJson, keyFrom, matchesFilter, pageFrom,
@@ -19,7 +14,6 @@ export const api = new Hono<Env>();
 
 const send = (c: Context, e: ApiFailure) => c.json({ error: { code: e.code, message: e.message, fix: e.fix } }, e.status);
 
-// Runs `then` with a result's value, or answers with its error.
 const using = <T>(c: Context, r: Result<T>, then: (v: T) => Response | Promise<Response>) => (r.ok ? then(r.value) : send(c, r.error));
 
 const body = async (c: Context): Promise<Result<Readonly<Record<string, unknown>>>> => {
@@ -37,7 +31,6 @@ const id = (c: Context, name = "id") => {
   return Number.isInteger(n) && n > 0 && n < 2 ** 31 ? n : 0;
 };
 
-// Who the API acts as: an editor named after the key, so articles show who changed them.
 const actor = (c: Context<Env>): Viewer => ({ team: true, editor: true, name: `API key "${c.get("key").label}"` });
 
 const endpoints = [
@@ -60,7 +53,6 @@ const endpoints = [
   "GET    /api/v1/insights?days=30",
 ];
 
-// The list is open to anyone, so an agent can find its way before it has a key.
 api.get("/", (c) =>
   c.json({
     endpoints,
@@ -86,11 +78,8 @@ api.use("*", async (c, next) => {
   await next();
 });
 
-// ----- Articles -----
-
 const articleNotFound: ApiFailure = { status: 404, code: "ARTICLE_NOT_FOUND", message: "There is no article with that id or slug.", fix: "GET /api/v1/articles lists them." };
 
-// An article by its id or its address (old addresses too).
 const findArticle = async (ref: string): Promise<Article | undefined> => {
   if (/^\d+$/.test(ref)) return Number(ref) < 2 ** 31 ? store.articleById(Number(ref)) : undefined;
   const found = await store.articleBySlug(ref);
@@ -98,7 +87,6 @@ const findArticle = async (ref: string): Promise<Article | undefined> => {
   return final && !("redirect" in final) ? final : undefined;
 };
 
-// Reads as an editor: drafts and team-only articles included.
 const editorView: Viewer = { team: true, editor: true, name: "API" };
 
 const categoryName = async (categoryId: number | null) =>
@@ -136,7 +124,6 @@ api.get("/articles/:id", async (c) => {
   return a ? c.json({ article: articleJson(a, origin(c), await categoryName(a.category_id)) }) : send(c, articleNotFound);
 });
 
-// Saves an article with the editor's rules: the old address keeps working (store.updateArticle).
 const save = async (c: Context<Env>, ref: string, change: (b: Readonly<Record<string, unknown>>) => Readonly<Record<string, unknown>>) => {
   const a = await findArticle(ref);
   if (!a) return send(c, articleNotFound);
@@ -161,8 +148,6 @@ api.delete("/articles/:id", async (c) => {
   await store.deleteArticle(a.id);
   return c.body(null, 204);
 });
-
-// ----- Categories -----
 
 const categoryNotFound: ApiFailure = { status: 404, code: "CATEGORY_NOT_FOUND", message: "There is no category with that id.", fix: "GET /api/v1/categories lists them." };
 
@@ -211,8 +196,6 @@ api.delete("/categories/:id", async (c) => {
   return c.body(null, 204);
 });
 
-// ----- Contact requests -----
-
 const requestNotFound: ApiFailure = { status: 404, code: "REQUEST_NOT_FOUND", message: "There is no contact request with that id.", fix: "GET /api/v1/requests lists them." };
 
 api.get("/requests", (c) =>
@@ -239,8 +222,6 @@ api.patch("/requests/:id", async (c) => {
     }),
   );
 });
-
-// ----- Feedback and insights -----
 
 api.get("/feedback", (c) =>
   using(c, pageFrom(c.req.query()), (p) =>

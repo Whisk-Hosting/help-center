@@ -1,5 +1,3 @@
-// The team's side, under /team: only editors get past the check at the top. The platform keeps
-// /team private (whisk.yaml); the check here decides which of the team may edit.
 import type { Context, Hono } from "hono";
 import { html } from "hono/html";
 import { keyLabel } from "../apirules.js";
@@ -14,7 +12,6 @@ import * as views from "../views/team.js";
 import { log, whiskApi } from "../whisk.js";
 import { assets, form, idParam, notFound, origin, render, showDate, timeZone, viewer } from "../web.js";
 
-// Messages shown after a redirect, by key, so no text travels in the address.
 const flashes: Readonly<Record<string, string>> = {
   saved: "Saved",
   published: "Published",
@@ -43,8 +40,6 @@ export const teamRoutes = (app: Hono) => {
   app.use("/team/*", gate);
 
   app.get("/team", (c) => c.redirect("/team/articles"));
-
-  // ----- Articles -----
 
   app.get("/team/articles", async (c) => {
     const all = await store.teamArticles();
@@ -104,7 +99,6 @@ export const teamRoutes = (app: Hono) => {
     return c.redirect("/team/articles?ok=deleted", 303);
   });
 
-  // Images for articles and the logo: the browser sends the file straight to Whisk storage.
   app.post("/team/uploads", async (c) => {
     if (!demo.mayUpload()) return c.json({ error: { code: "DEMO_NO_UPLOADS", message: "The demo doesn't take uploads.", fix: "Deploy your own copy to add images." } }, 403);
     const f = await form(c);
@@ -120,8 +114,6 @@ export const teamRoutes = (app: Hono) => {
       return c.json({ error: { code: "UPLOAD_FAILED", message: "The upload couldn't start.", fix: "Try again in a moment." } }, 502);
     }
   });
-
-  // ----- Categories -----
 
   const categoriesPage = async (c: Context, extra: { errors?: Record<string, string>; status?: 200 | 400; editing?: number } = {}) =>
     page(c, "categories", "Categories", views.categories({ cats: await store.categories(viewer(c)), errors: extra.errors ?? {}, ok: flash(c), editing: extra.editing }), extra.status);
@@ -155,8 +147,6 @@ export const teamRoutes = (app: Hono) => {
     return c.redirect("/team/categories?ok=deleted", 303);
   });
 
-  // ----- Messages -----
-
   app.get("/team/messages", async (c) => {
     const status = c.req.query("status") === "done" ? "done" : "open";
     const [list, open] = await Promise.all([store.messages(status), store.openMessages()]);
@@ -176,8 +166,6 @@ export const teamRoutes = (app: Hono) => {
     return c.redirect(status === "done" ? "/team/messages?ok=done" : `/team/messages/${idParam(c)}`, 303);
   });
 
-  // ----- Insights -----
-
   app.get("/team/insights", async (c) => {
     const days = 30;
     const today = dayIn(new Date(), timeZone);
@@ -187,9 +175,6 @@ export const teamRoutes = (app: Hono) => {
     return page(c, "insights", "Insights", views.insights({ i: { ...i, views: dailySeries(i.views, days, today) }, open, when: dayLabel, ago: relative }));
   });
 
-  // ----- Settings -----
-
-  // The API keys panel: the list, or an error in its place if it can't be read.
   const keysPanel = async (c: Context, extra: { created?: string; error?: string } = {}): Promise<views.KeysPanel> => {
     const list = await store.apiKeys().catch((err) => {
       log.error({ err: String(err) }, "api keys not read");
@@ -203,7 +188,6 @@ export const teamRoutes = (app: Hono) => {
 
   app.get("/team/settings", async (c) => settingsPage(c, await keysPanel(c)));
 
-  // A new key is shown on this response only; the database keeps its hash.
   app.post("/team/settings/keys", async (c) => {
     const label = keyLabel((await form(c)).label);
     if (!label) return settingsPage(c, await keysPanel(c, { error: "Give the key a name, like the script or tool that will use it." }), 400);
@@ -222,13 +206,11 @@ export const teamRoutes = (app: Hono) => {
     const current = await store.settings();
     const checked = checkSettings(await form(c), current);
     if (!checked.ok) return page(c, "settings", "Settings", views.settings({ s: checked.value, errors: checked.errors, uploads: demo.mayUpload(), keys: await keysPanel(c) }), 400);
-    // The demo keeps its contact address empty, so nothing is ever emailed from it.
     await store.saveSettings(demo.on() ? { ...checked.value, contact_email: "", logo_id: current.logo_id } : checked.value);
     return c.redirect("/team/settings?ok=saved", 303);
   });
 };
 
-// Editors only. In the demo, a visitor who hasn't pressed Look around sees the landing card.
 const gate = async (c: Context, next: () => Promise<void>) => {
   const v = viewer(c);
   if (v.editor) return next();

@@ -1,12 +1,5 @@
-// The API's rules as functions: what a key looks like and where a request carries it, how a list is
-// paged, how a JSON body becomes the same fields the team's forms send, and how rows become JSON.
-// Nothing here touches the database or the network; test/api.test.ts tables them. Field names
-// follow Zendesk Guide where it has one (draft, vote_sum, vote_count, html_url, requester,
-// description), so scripts written for it read naturally here.
 import { createHash } from "node:crypto";
 import { checkArticle, checkCategory, uniqueSlug, type ArticleInput, type CategoryInput, type Status, type Visibility } from "./model.js";
-
-// ----- Errors -----
 
 export type ApiFailure = Readonly<{ status: 400 | 401 | 403 | 404 | 409 | 422; code: string; message: string; fix: string }>;
 export type Result<T> = Readonly<{ ok: true; value: T } | { ok: false; error: ApiFailure }>;
@@ -14,21 +7,14 @@ export type Result<T> = Readonly<{ ok: true; value: T } | { ok: false; error: Ap
 const ok = <T>(value: T): Result<T> => ({ ok: true, value });
 export const fail = (status: ApiFailure["status"], code: string, message: string, fix: string): Result<never> => ({ ok: false, error: { status, code, message, fix } });
 
-// ----- Keys -----
-
-// help_ and 32 base64url characters (24 random bytes). Only the hash is kept, and the first ten
-// characters to tell keys apart on the Settings screen.
 export const keyPrefix = "help_";
 export const keyFromBytes = (bytes: Uint8Array) => keyPrefix + Buffer.from(bytes).toString("base64url");
 export const isKeyShape = (s: string) => /^help_[A-Za-z0-9_-]{32}$/.test(s);
 export const hashKey = (key: string) => createHash("sha256").update(key).digest("hex");
 export const shownPrefix = (key: string) => key.slice(0, 10);
 
-// A key's name on the Settings screen: required, at most 80 characters.
 export const keyLabel = (v: unknown): string => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, 80) : "");
 
-// The key a request carries, from the first of: Authorization: Bearer <key>, Basic auth with the
-// key as the user name, X-Api-Key, or ?token=.
 export const keyFrom = (h: Readonly<{ authorization?: string; xApiKey?: string; token?: string }>): string | undefined => {
   const auth = (h.authorization ?? "").trim();
   const bearer = /^bearer\s+(.+)$/i.exec(auth)?.[1];
@@ -36,8 +22,6 @@ export const keyFrom = (h: Readonly<{ authorization?: string; xApiKey?: string; 
   const user = basic ? Buffer.from(basic.trim(), "base64").toString("utf8").split(":")[0] : undefined;
   return [bearer, user, h.xApiKey, h.token].map((v) => v?.trim()).find((v): v is string => !!v);
 };
-
-// ----- Paging -----
 
 export type Page = Readonly<{ limit: number; offset: number }>;
 export const defaultLimit = 50;
@@ -53,16 +37,12 @@ export const pageFrom = (q: Readonly<{ limit?: string; offset?: string }>): Resu
   return ok({ limit, offset });
 };
 
-// One page of a list already in memory, with where the next starts (null on the last page).
 export const pageOf = <T>(items: readonly T[], p: Page): Readonly<{ items: readonly T[]; next_offset: number | null }> => ({
   items: items.slice(p.offset, p.offset + p.limit),
   next_offset: p.offset + p.limit < items.length ? p.offset + p.limit : null,
 });
 
-// For lists paged in SQL: the query asks for limit + 1 rows, so one extra row means there is more.
 export const pageOfFetched = <T>(rows: readonly T[], p: Page) => ({ items: rows.slice(0, p.limit), next_offset: rows.length > p.limit ? p.offset + p.limit : null });
-
-// ----- Reading request bodies -----
 
 export type Body = Readonly<Record<string, unknown>>;
 
@@ -72,8 +52,6 @@ export const bodyFrom = (parsed: unknown): Result<Body> =>
     : fail(400, "BODY_INVALID", "The body is not a JSON object.", 'Send Content-Type: application/json and a body like {"title": "…"}.');
 
 const isText = (v: unknown) => v === undefined || typeof v === "string";
-
-// ----- Articles -----
 
 const statuses: readonly Status[] = ["draft", "published"];
 const visibilities: readonly Visibility[] = ["public", "team"];
@@ -98,14 +76,10 @@ export const matchesFilter =
     (f.category_id === undefined || a.category_id === f.category_id) &&
     (!f.q || a.title.toLowerCase().includes(f.q) || (a.category ?? "").toLowerCase().includes(f.q));
 
-// What an article change asks for: the new fields (the same rules as the editor, model.checkArticle)
-// and whether the caller chose the address themselves.
 export type ArticleChange = Readonly<{ value: ArticleInput; slugGiven: boolean }>;
 
 const blankArticle: ArticleInput = { title: "", slug: "", summary: "", body: "", category_id: null, visibility: "public", status: "draft" };
 
-// articleChange reads a JSON body over the current article (none when creating). Fields left out
-// keep their value; status may also be given as Zendesk's draft: true | false.
 export const articleChange = (b: Body, current: ArticleInput | undefined, categoryIds: ReadonlySet<number>): Result<ArticleChange> => {
   const was = current ?? blankArticle;
   const texts = ["title", "slug", "summary", "body"] as const;
@@ -120,7 +94,6 @@ export const articleChange = (b: Body, current: ArticleInput | undefined, catego
   const status = (b.status as Status | undefined) ?? (b.draft === undefined ? was.status : b.draft ? "draft" : "published");
   const pick = (k: (typeof texts)[number]) => (b[k] === undefined ? was[k] : (b[k] as string));
   const title = pick("title");
-  // A new title on a new article names its address, unless an address was sent.
   const slugGiven = typeof b.slug === "string" && b.slug.trim() !== "";
   const form = {
     title,
@@ -136,14 +109,10 @@ export const articleChange = (b: Body, current: ArticleInput | undefined, catego
   return ok({ value: checked.value, slugGiven });
 };
 
-// The address an article or category gets: one the caller chose must be free; otherwise the first
-// free one, as the team's screens do.
 export const slugFor = (slug: string, given: boolean, taken: ReadonlySet<string>, what: "article" | "category"): Result<string> =>
   given && taken.has(slug)
     ? fail(409, "SLUG_TAKEN", `Another ${what} already uses the address "${slug}".`, "Send a different slug, or leave it out and one is made from the name.")
     : ok(given ? slug : uniqueSlug(slug, taken));
-
-// ----- Categories -----
 
 export type CategoryChange = Readonly<{ value: CategoryInput; slugGiven: boolean }>;
 
@@ -161,8 +130,6 @@ export const categoryChange = (b: Body, current: CategoryInput | undefined, icon
   return ok({ value: checked.value, slugGiven });
 };
 
-// ----- Contact requests -----
-
 export type RequestStatus = "open" | "done";
 
 export const requestStatusFrom = (v: unknown, where: "query" | "body"): Result<RequestStatus | undefined> =>
@@ -173,8 +140,6 @@ export const requestStatusFrom = (v: unknown, where: "query" | "body"): Result<R
     : v === "open" || v === "done"
       ? ok(v)
       : fail(400, "STATUS_INVALID", "status must be open or done.", where === "query" ? "Send ?status=open, or leave it out for both." : 'Send {"status": "done"}.');
-
-// ----- Feedback and insights -----
 
 export type FeedbackFilter = Readonly<{ article_id?: number; helpful?: boolean; comments: boolean }>;
 
@@ -191,10 +156,7 @@ export const daysFrom = (v: string | undefined): Result<number> => {
   return d >= 1 && d <= 365 ? ok(d) : fail(400, "DAYS_INVALID", "days must be a whole number from 1 to 365.", "Send ?days=30, or leave it out.");
 };
 
-// The first day of the last `days` days, as YYYY-MM-DD, counting today.
 export const sinceDay = (today: string, days: number) => new Date(Date.parse(`${today}T00:00:00Z`) - (days - 1) * 86_400_000).toISOString().slice(0, 10);
-
-// ----- JSON -----
 
 type ArticleRow = Readonly<{
   id: number;

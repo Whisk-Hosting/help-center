@@ -1,10 +1,4 @@
-// The help center's rules as functions over plain, read-only data: who may do what, how text
-// becomes slugs and search queries, what a valid article, message or setting is, and how the
-// numbers on the insights page are shaped. Nothing here touches the database or the network, so
-// every rule is table-tested in test/model.test.ts.
 import type { Identity } from "./whisk.js";
-
-// ----- Data -----
 
 export type Settings = Readonly<{
   site_name: string;
@@ -45,28 +39,18 @@ export type Article = Readonly<{
   published_at: Date | null;
 }>;
 
-// A list entry: an article without its body.
 export type ArticleCard = Omit<Article, "body">;
 
-// Who is looking, as far as the help center cares.
 export type Viewer = Readonly<{ team: boolean; editor: boolean; name: string; userId?: string }>;
 
-// ----- Who may do what -----
-
-// The business's whole team may read private articles. Editors are the team's owners, admins and
-// developers, plus anyone in a "help-editors" group: change this one function to change who edits.
 export const viewerOf = (id: Identity): Viewer => {
   const team = id.audience === "team";
   const editor = team && (["owner", "admin", "developer"].some((r) => id.roles.includes(r)) || id.groups.includes("help-editors"));
   return { team, editor, name: id.name?.trim() || id.email || "Someone", userId: id.userId };
 };
 
-// Whether a viewer may read an article: published and public for everyone, private ones for the
-// team, drafts only for editors.
 export const mayRead = (a: Pick<Article, "status" | "visibility">, v: Viewer) =>
   (a.status === "published" || v.editor) && (a.visibility === "public" || v.team);
-
-// ----- Text -----
 
 export const slugify = (text: string) =>
   text
@@ -79,7 +63,6 @@ export const slugify = (text: string) =>
     .slice(0, 80)
     .replace(/-+$/, "") || "article";
 
-// The first free slug: the base itself, then base-2, base-3…
 export const uniqueSlug = (base: string, taken: ReadonlySet<string>): string => {
   const free = (n: number): string => {
     const s = n === 1 ? base : `${base}-${n}`;
@@ -95,15 +78,12 @@ export const readingMinutes = (text: string) => Math.max(1, Math.round(text.spli
 
 export const helpfulPercent = (yes: number, no: number): number | null => (yes + no === 0 ? null : Math.round((yes / (yes + no)) * 100));
 
-// ----- Forms -----
-
 export type Errors = Readonly<Record<string, string>>;
 export type Checked<T> = Readonly<{ ok: true; value: T } | { ok: false; errors: Errors; value: T }>;
 
 const field = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const checked = <T>(value: T, errors: Errors): Checked<T> =>
   Object.keys(errors).length === 0 ? { ok: true, value } : { ok: false, errors, value };
-// Keeps the entries whose condition holds: a small way to build an errors object without mutation.
 const when = (pairs: ReadonlyArray<readonly [boolean, string, string]>): Errors =>
   Object.fromEntries(pairs.filter(([bad]) => bad).map(([, k, msg]) => [k, msg]));
 
@@ -175,22 +155,14 @@ export const checkSettings = (form: Readonly<Record<string, unknown>>, current: 
   return checked(value, when([[contact !== "" && !isEmail(contact), "contact_email", "Enter an email address"]]));
 };
 
-// ----- Search -----
-
-// The words of a query, lower case, letters and digits only, at most eight.
 export const searchTerms = (q: string): readonly string[] =>
   (q.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter((t) => t.length <= 40).slice(0, 8);
 
-// A Postgres tsquery that matches every word as a prefix, so "deliv" finds "delivery" while the
-// person is still typing. "any" joins them with OR, the fallback when no article has them all.
 export const tsQuery = (terms: readonly string[], join: "all" | "any" = "all") =>
   terms.map((t) => `${t}:*`).join(join === "all" ? " & " : " | ");
 
-// Text with highlighted parts, as [text, highlighted] pairs, so pages and the browser can show
-// the highlights without ever treating text as HTML.
 export type Segments = ReadonlyArray<readonly [string, boolean]>;
 
-// Postgres marks highlights in a snippet with \u0001 … \u0002 (see store.search).
 export const markers = { start: "\u0001", stop: "\u0002" } as const;
 
 export const segmentsOf = (marked: string): Segments =>
@@ -203,7 +175,6 @@ export const segmentsOf = (marked: string): Segments =>
     })
     .filter(([t]) => t !== "");
 
-// Highlights the words of a title that start with one of the search terms.
 export const highlight = (text: string, terms: readonly string[]): Segments =>
   text
     .split(/([\p{L}\p{N}]+)/u)
@@ -214,9 +185,6 @@ export const highlight = (text: string, terms: readonly string[]): Segments =>
       return last && last[1] === hit ? [...out.slice(0, -1), [last[0] + t, hit] as const] : [...out, [t, hit] as const];
     }, []);
 
-// ----- Ordering -----
-
-// Moves one id up or down a list, returning a new list.
 export const move = <T>(ids: readonly T[], id: T, dir: "up" | "down"): readonly T[] => {
   const i = ids.indexOf(id);
   const j = dir === "up" ? i - 1 : i + 1;
@@ -224,8 +192,6 @@ export const move = <T>(ids: readonly T[], id: T, dir: "up" | "down"): readonly 
   return ids.map((x, k) => (k === i ? ids[j] : k === j ? ids[i] : x));
 };
 
-// The articles to suggest under one: others in the same category first, in their order, then
-// the most read elsewhere.
 export const related = <A extends Pick<ArticleCard, "id" | "category_id" | "position" | "views">>(a: A, all: readonly A[], n = 3): readonly A[] => {
   const others = all.filter((x) => x.id !== a.id);
   const same = others.filter((x) => x.category_id === a.category_id).sort((x, y) => x.position - y.position);
@@ -233,12 +199,8 @@ export const related = <A extends Pick<ArticleCard, "id" | "category_id" | "posi
   return [...same, ...rest].slice(0, n);
 };
 
-// ----- Insights -----
-
-// Days as YYYY-MM-DD in a time zone.
 export const dayIn = (d: Date, timeZone: string) => new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 
-// A daily series with every day present, oldest first, from rows that skip quiet days.
 export const dailySeries = (rows: ReadonlyArray<{ day: string; n: number }>, days: number, today: string): ReadonlyArray<{ day: string; n: number }> => {
   const byDay = new Map(rows.map((r) => [r.day, r.n]));
   const end = Date.parse(`${today}T00:00:00Z`);
@@ -248,10 +210,7 @@ export const dailySeries = (rows: ReadonlyArray<{ day: string; n: number }>, day
   });
 };
 
-// Search queries grouped the way people would read them: same words, any case or spacing.
 export const normalizeQuery = (q: string) => searchTerms(q).join(" ");
-
-// ----- Display -----
 
 export const dateFormat = (timeZone: string) => {
   const f = new Intl.DateTimeFormat("en-US", { timeZone, day: "numeric", month: "short", year: "numeric" });

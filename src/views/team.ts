@@ -1,4 +1,3 @@
-// The team's screens: articles, the editor, categories, messages, insights and settings.
 import { html, raw } from "hono/html";
 import { helpfulPercent, plural, type Article, type Category, type Errors, type Settings } from "../model.js";
 import type { ApiKey, CategoryWithCount, Insights, Message, TeamArticle } from "../store.js";
@@ -29,8 +28,6 @@ const fieldError = (e: Errors, k: string) => (e[k] ? html`<span class="error">${
 const statusPill = (a: Pick<TeamArticle, "status" | "visibility">) => html`
   <span class="pill ${a.status}">${a.status === "published" ? "Live" : "Draft"}</span>
   ${a.visibility === "team" ? html`<span class="pill team">${icon("lock", 11)} Team</span>` : ""}`;
-
-// ----- Articles -----
 
 export type Filter = "all" | "published" | "draft" | "team";
 
@@ -70,8 +67,6 @@ export const articles = (p: Readonly<{ list: readonly TeamArticle[]; filter: Fil
       })}</tbody>
     </table></div>`}
 </div>`;
-
-// ----- The editor -----
 
 export type EditorData = Readonly<{
   a?: Article;
@@ -148,8 +143,6 @@ export const editor = (p: EditorData) => {
 </form>`;
 };
 
-// ----- Categories -----
-
 export const categories = (p: Readonly<{ cats: readonly CategoryWithCount[]; errors: Errors; ok?: string; editing?: number }>) => {
   const iconPicker = (current: string, name: string) => html`
     <div class="icon-pick" role="radiogroup" aria-label="Icon">
@@ -202,8 +195,6 @@ export const categories = (p: Readonly<{ cats: readonly CategoryWithCount[]; err
 </div>`;
 };
 
-// ----- Messages -----
-
 export const messages = (p: Readonly<{ list: readonly Message[]; status: "open" | "done"; open: number; when: (d: Date) => string }>) => html`
 <div class="wrap team-page">
   <div class="page-head"><h1>Messages</h1></div>
@@ -244,9 +235,6 @@ export const messageView = (m: Message, when: (d: Date) => string) => html`
   </article>
 </div>`;
 
-// ----- Insights -----
-
-// A bar chart of daily views as inline SVG: no chart library, and it follows the theme colors.
 const bars = (series: Insights["views"], when: (d: string) => string) => {
   const max = Math.max(1, ...series.map((d) => d.n));
   const w = 100 / series.length;
@@ -312,13 +300,8 @@ export const insights = (p: Readonly<{ i: Insights; open: number; when: (d: stri
 </div>`;
 };
 
-// ----- Settings -----
-
 const swatches = ["#0f7b6c", "#2563eb", "#7c3aed", "#db2777", "#e85d2a", "#ca8a04", "#16a34a", "#1f2937"];
 
-// ----- API keys -----
-
-// list is undefined when the keys could not be read; created is a key made just now, shown once.
 export type KeysPanel = Readonly<{ list?: readonly ApiKey[]; base: string; created?: string; error?: string; when: (d: Date) => string }>;
 
 const keyRows = (k: KeysPanel) =>

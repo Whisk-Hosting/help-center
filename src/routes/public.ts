@@ -1,5 +1,3 @@
-// What anyone can open: the help center itself, search, the contact form, and the plain-text and
-// JSON copies of articles for search engines and AI agents.
 import type { Hono } from "hono";
 import { render as markdown } from "../markdown.js";
 import { checkMessage, dayIn, highlight, mayRead, normalizeQuery, related, searchTerms, segmentsOf, tsQuery, type ArticleCard, type Viewer } from "../model.js";
@@ -68,8 +66,6 @@ export const publicRoutes = (app: Hono) => {
     return render(c, found.title, page, { search: true, description: found.summary, canonical: url, noindex: found.status !== "published" || found.visibility !== "public" });
   });
 
-  // Counts a read. The page asks for this once it has loaded, so pages can be cached at the edge
-  // and still be counted.
   app.get("/seen/:id", async (c) => {
     const id = idParam(c);
     if (id) await store.recordView(id, dayIn(new Date(), timeZone)).catch((err) => log.warn({ err: String(err) }, "view not counted"));
@@ -86,8 +82,6 @@ export const publicRoutes = (app: Hono) => {
     return render(c, q ? `“${q}”` : "Search", views.results(q, hits, await store.settings()), { noindex: true });
   });
 
-  // The live results under the search box. The page asks with log=1 once the person stops
-  // typing, so the insights see what they meant rather than every keystroke.
   app.get("/api/search", async (c) => {
     const v = viewer(c);
     const q = (c.req.query("q") ?? "").trim().slice(0, 200);
@@ -167,7 +161,6 @@ export const publicRoutes = (app: Hono) => {
     });
   });
 
-  // llms.txt (llmstxt.org): an index an AI agent reads to answer from this help center.
   app.get("/llms.txt", async (c) => {
     const anyone: Viewer = { team: false, editor: false, name: "" };
     const [s, cats, articles] = await Promise.all([store.settings(), store.categories(anyone), store.fullArticles(anyone)]);
@@ -187,8 +180,6 @@ export const publicRoutes = (app: Hono) => {
   });
 };
 
-// Hands a new message to the queue, which emails the team with retries. Where there is no queue
-// (a local run, a preview), it is emailed now; if that fails, the message is still kept.
 const deliver = async (id: number) => {
   try {
     if (queueAvailable()) await enqueue("message.received", { message_id: id }, `message-${id}`);
