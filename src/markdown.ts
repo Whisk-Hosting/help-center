@@ -1,7 +1,6 @@
 // Articles are Markdown written by editors. This turns one into safe HTML, its table of contents
 // and its plain text (for search). Raw HTML is shown as text and links may only go to http(s),
-// mailto or a path, so an article can never run script in a reader's browser. Pure: the same
-// function renders the page on the server and the live preview in the editor.
+// mailto or a path, so an article can never run script in a reader's browser.
 import { Marked, type Tokens } from "marked";
 
 export const escape = (s: string) =>

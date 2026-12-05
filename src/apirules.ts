@@ -1,8 +1,8 @@
-// The API's rules as pure functions: what a key looks like and where a request carries it, how a
-// list is paged, how a JSON body becomes the same fields the team's forms send, and how rows
-// become JSON. Nothing here touches the database or the network; test/api.test.ts tables them.
-// Field names follow Zendesk Guide where it has one (draft, vote_sum, vote_count, html_url,
-// requester, description), so scripts written for it read naturally here.
+// The API's rules as functions: what a key looks like and where a request carries it, how a list is
+// paged, how a JSON body becomes the same fields the team's forms send, and how rows become JSON.
+// Nothing here touches the database or the network; test/api.test.ts tables them. Field names
+// follow Zendesk Guide where it has one (draft, vote_sum, vote_count, html_url, requester,
+// description), so scripts written for it read naturally here.
 import { createHash } from "node:crypto";
 import { checkArticle, checkCategory, uniqueSlug, type ArticleInput, type CategoryInput, type Status, type Visibility } from "./model.js";
 

@@ -1,6 +1,5 @@
 // The editor works on a document tree (ProseMirror's JSON); articles are stored as Markdown. This
-// turns the tree back into Markdown that src/markdown.ts renders to the same article. Pure, so the
-// browser and the tests share it (test/richtext.test.ts).
+// turns the tree back into Markdown that src/markdown.ts renders to the same article.
 
 export type Mark = Readonly<{ type: string; attrs?: Readonly<Record<string, unknown>> }>;
 export type Node = Readonly<{ type: string; attrs?: Readonly<Record<string, unknown>>; content?: readonly Node[]; text?: string; marks?: readonly Mark[] }>;

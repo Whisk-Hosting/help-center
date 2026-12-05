@@ -1,7 +1,7 @@
-// The help center's rules as pure functions over plain, read-only data: who may do what, how
-// text becomes slugs and search queries, what a valid article, message or setting is, and how
-// the numbers on the insights page are shaped. Nothing here touches the database or the network,
-// so every rule is table-tested in test/model.test.ts.
+// The help center's rules as functions over plain, read-only data: who may do what, how text
+// becomes slugs and search queries, what a valid article, message or setting is, and how the
+// numbers on the insights page are shaped. Nothing here touches the database or the network, so
+// every rule is table-tested in test/model.test.ts.
 import type { Identity } from "./whisk.js";
 
 // ----- Data -----

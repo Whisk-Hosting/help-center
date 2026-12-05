@@ -1,4 +1,4 @@
-// The one email the help center sends: a visitor's message, to the team. Pure.
+// The one email the help center sends: a visitor's message, to the team.
 import { html } from "hono/html";
 import type { Settings } from "./model.js";
 import type { Message } from "./store.js";
